@@ -7,6 +7,7 @@ import hostEntry from "../host.ts";
 import {
   WINDOWS_FORCE_SCRIPT,
   WINDOWS_PROCESS_SCRIPT,
+  WINDOWS_READ_ONLY_PROCESS_SCRIPT,
   collectProcessList,
   createOpaqueProcessIdentity,
   monitorAncestorPids,
@@ -14,13 +15,18 @@ import {
   parseLinuxRssBytes,
   parseMacProcessList,
   parseWindowsProcessList,
+  parseWindowsReadOnlyProcessList,
+  pageReadOnlyProcessRows,
   posixTerminationSignal,
   processProtection,
+  readOnlyRowsFromWindowsSamples,
   resolveMonitorAncestry,
   resolveWindowsPowerShellPath,
   sanitizeProcessName,
+  sortReadOnlyProcessRows,
   windowsForceInvocation,
   windowsProcessInvocation,
+  windowsReadOnlyProcessInvocation,
 } from "../lib/processes.ts";
 
 test("process names are reduced to safe basenames without Unicode controls", () => {
@@ -180,6 +186,38 @@ test("Windows collection proves ownership without requiring elevated Get-Process
   assert.deepEqual(metricsOnly.args, ownerBearing.args);
 });
 
+test("Windows read-only collection has no owner lookup and uses the same bounded command twice", () => {
+  assert.match(WINDOWS_READ_ONLY_PROCESS_SCRIPT, /Get-CimInstance Win32_Process/u);
+  assert.match(WINDOWS_READ_ONLY_PROCESS_SCRIPT, /Select-Object -First 4096/u);
+  assert.doesNotMatch(WINDOWS_READ_ONLY_PROCESS_SCRIPT, /GetOwner|OwnerSid|currentSid|WindowsIdentity/iu);
+  const invocation = windowsReadOnlyProcessInvocation();
+  assert.equal(invocation.timeoutMs, 4_000);
+  assert.deepEqual(invocation.args.slice(-2), ["-Command", WINDOWS_READ_ONLY_PROCESS_SCRIPT]);
+
+  const before = parseWindowsReadOnlyProcessList(JSON.stringify({ processes: [
+    { pid: 10, name: "slow.exe", startedAtMs: 1_000, cpuTotalMs: 100, rssBytes: 900 },
+    { pid: 20, name: "busy.exe", startedAtMs: 2_000, cpuTotalMs: 200, rssBytes: 100 },
+  ] }));
+  const after = parseWindowsReadOnlyProcessList(JSON.stringify({ processes: [
+    { pid: 10, name: "slow.exe", startedAtMs: 1_000, cpuTotalMs: 110, rssBytes: 900 },
+    { pid: 20, name: "busy.exe", startedAtMs: 2_000, cpuTotalMs: 240, rssBytes: 100 },
+  ] }));
+  const rows = readOnlyRowsFromWindowsSamples({ before, after, elapsedMs: 100, logicalCores: 2 });
+  assert.deepEqual(sortReadOnlyProcessRows(rows, "cpu").map((row) => row.pid), [20, 10]);
+  assert.deepEqual(sortReadOnlyProcessRows(rows, "memory").map((row) => row.pid), [10, 20]);
+  assert.deepEqual(pageReadOnlyProcessRows(rows, "cpu", 1), {
+    totalCount: 2,
+    truncated: true,
+    processes: [{ pid: 20, name: "busy.exe", cpuPercent: 20, rssBytes: 100 }],
+  });
+  assert.deepEqual(pageReadOnlyProcessRows(rows, "memory", 1), {
+    totalCount: 2,
+    truncated: true,
+    processes: [{ pid: 10, name: "slow.exe", cpuPercent: 5, rssBytes: 900 }],
+  });
+  assert.deepEqual(Object.keys(rows[0] ?? {}).sort(), ["cpuPercent", "name", "pid", "rssBytes"]);
+});
+
 test("process protection blocks system, monitor, ancestor, owner, identity, and elevation", () => {
   const base = {
     identity: "i".repeat(43),
@@ -313,4 +351,17 @@ test("host process RPC validates its bounded strict result", async (t) => {
   });
   assert.ok(result.processes.length <= 5);
   assert.equal(result.truncated, result.totalCount > result.processes.length);
+});
+
+test("host read-only process RPC returns only bounded telemetry fields", async (t) => {
+  const harness = experimental_createHostEntryHarness(hostEntry);
+  t.after(() => harness.experimental_dispose());
+  const result = await harness.experimental_call("listProcessesReadOnly", {
+    sortBy: "cpu",
+    limit: 5,
+  });
+  assert.ok(result.processes.length <= 5);
+  for (const row of result.processes) {
+    assert.deepEqual(Object.keys(row).sort(), ["cpuPercent", "name", "pid", "rssBytes"]);
+  }
 });

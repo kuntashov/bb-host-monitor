@@ -3,6 +3,7 @@ import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
 import { hostContract } from "./contract.ts";
 import { collectMachineSnapshot } from "./lib/metrics.ts";
 import {
+  collectReadOnlyProcessList,
   collectProcessList,
   inspectProcessTermination,
   terminateProcess,
@@ -17,6 +18,8 @@ export default experimental_defineHostEntry({
     }),
     listProcesses: ({ sortBy, limit }, context) =>
       collectProcessList({ sortBy, limit, signal: context.signal }),
+    listProcessesReadOnly: ({ sortBy, limit }, context) =>
+      collectReadOnlyProcessList({ sortBy, limit, signal: context.signal }),
     inspectProcessTermination: (input, context) =>
       inspectProcessTermination(input, context.signal),
     terminateProcess: (input, context) =>

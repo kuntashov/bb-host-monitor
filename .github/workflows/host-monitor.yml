@@ -1,0 +1,84 @@
+name: Host Monitor
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - ".github/workflows/host-monitor.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "plugins/host-monitor/**"
+  pull_request:
+    paths:
+      - ".github/workflows/host-monitor.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "plugins/host-monitor/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-monitor-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-build-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache BB plugin toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.bb/plugins/toolchain-*
+          key: host-monitor-toolchain-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: host-monitor-toolchain-${{ runner.os }}-
+
+      - name: Check, test, and build Host Monitor
+        run: npm run check --workspace bb-plugin-host-monitor
+
+      - name: Verify BB 0.48.1 build metadata
+        working-directory: plugins/host-monitor
+        run: |
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            for (const bundle of ["server", "app", "host"]) {
+              const meta = JSON.parse(readFileSync(`dist/${bundle}.meta.json`, "utf8"));
+              if (meta.pluginId !== "host-monitor") throw new Error(`${bundle}: wrong plugin id`);
+              if (meta.pluginVersion !== "0.1.6-readonly.1") throw new Error(`${bundle}: wrong plugin version`);
+              if (meta.builtWith?.bbVersion !== "0.48.1") throw new Error(`${bundle}: wrong BB version`);
+              if (meta.builtWith?.pluginSdkVersion !== "0.6.104") throw new Error(`${bundle}: wrong SDK version`);
+            }
+          '
+
+      - name: Package exact-revision artifact
+        working-directory: plugins/host-monitor
+        run: |
+          mkdir -p artifact/dist
+          cp package.json artifact/manifest.json
+          cp dist/server.js dist/server.js.map dist/server.meta.json artifact/dist/
+          cp dist/app.js dist/app.css dist/app.meta.json artifact/dist/
+          cp dist/host.js dist/host.js.map dist/host.meta.json artifact/dist/
+          git rev-parse HEAD > artifact/GIT_COMMIT
+          npm pack --pack-destination artifact
+
+      - name: Upload Host Monitor artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-monitor-${{ github.sha }}
+          path: plugins/host-monitor/artifact/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Ensure checks leave tracked files clean
+        run: git diff --exit-code

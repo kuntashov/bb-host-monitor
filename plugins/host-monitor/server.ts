@@ -9,6 +9,7 @@ import {
   type MachineRow,
   type MachineSnapshot,
   type ProcessListResult,
+  type ReadOnlyProcessListResult,
   type ProcessSortBy,
   type ProcessTerminationMode,
 } from "./contract.ts";
@@ -137,6 +138,7 @@ export default async function hostMonitorPlugin(bb: BbPluginApi): Promise<void> 
   const processOperations = new HostProcessOperationGate();
   const processLifecycleController = new AbortController();
   const processListInFlight = new Map<string, Promise<ProcessListResult>>();
+  const readOnlyProcessListInFlight = new Map<string, Promise<ReadOnlyProcessListResult>>();
   bb.onDispose(() => {
     processLifecycleController.abort(new DOMException("Host Monitor is shutting down.", "AbortError"));
     processOperations.close();
@@ -390,6 +392,67 @@ export default async function hostMonitorPlugin(bb: BbPluginApi): Promise<void> 
     }
   }
 
+  async function loadReadOnlyProcessList({
+    hostId,
+    sortBy,
+    limit,
+  }: {
+    hostId: string;
+    sortBy: ProcessSortBy;
+    limit: number;
+  }): Promise<ReadOnlyProcessListResult> {
+    let machine;
+    try {
+      machine = await enrolledProcessHost(hostId);
+    } catch (error) {
+      bb.log.warn(`Could not resolve read-only process host ${hostId}: ${errorMessage(error)}`);
+      return { outcome: "unavailable", message: "Process information is temporarily unavailable from this machine." };
+    }
+    if (machine === null) return { outcome: "not-found", message: "That enrolled machine no longer exists." };
+    if (machine.status !== "connected") {
+      return { outcome: "offline", message: "Connect this machine before inspecting its processes." };
+    }
+    try {
+      const result = await hostClient.call(
+        "listProcessesReadOnly",
+        { sortBy, limit },
+        { hostId, signal: processHostSignal() },
+      );
+      return {
+        outcome: "ok",
+        host: { id: machine.id, name: machine.name, status: "connected", platform: result.platform },
+        sampledAtMs: result.sampledAtMs,
+        totalCount: result.totalCount,
+        truncated: result.truncated,
+        processes: result.processes,
+      };
+    } catch (error) {
+      bb.log.warn(`Could not inspect read-only processes on host ${hostId}: ${errorMessage(error)}`);
+      return unsupportedProcessError(error)
+        ? { outcome: "unsupported", message: "Process inspection is unsupported on this operating system." }
+        : { outcome: "unavailable", message: "Process information is temporarily unavailable from this machine." };
+    }
+  }
+
+  async function coalescedReadOnlyProcessList(input: {
+    hostId: string;
+    sortBy: ProcessSortBy;
+    limit: number;
+  }): Promise<ReadOnlyProcessListResult> {
+    const key = `${input.hostId}\0${input.sortBy}\0${input.limit}`;
+    const existing = readOnlyProcessListInFlight.get(key);
+    if (existing !== undefined) return existing;
+    const pending = loadReadOnlyProcessList(input);
+    readOnlyProcessListInFlight.set(key, pending);
+    try {
+      return await pending;
+    } finally {
+      if (readOnlyProcessListInFlight.get(key) === pending) {
+        readOnlyProcessListInFlight.delete(key);
+      }
+    }
+  }
+
   bb.rpc.register(rpcContract, {
     async claimNativeOpen() {
       const request = nativeOpenRequest;
@@ -428,6 +491,7 @@ export default async function hostMonitorPlugin(bb: BbPluginApi): Promise<void> 
       return saved;
     },
     listProcesses: coalescedProcessList,
+    listProcessesReadOnly: coalescedReadOnlyProcessList,
     async prepareProcessTermination({ hostId, pid, identity, mode }) {
       let machine;
       try {

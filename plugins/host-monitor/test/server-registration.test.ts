@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
+import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testing";
 
 import { type Fleet, type MachineSnapshot } from "../contract.ts";
 import { defaultDashboardConfig } from "../dashboard-config.ts";
@@ -10,17 +10,12 @@ import plugin from "../server.ts";
 type HostRecord = Awaited<ReturnType<BbPluginApi["sdk"]["hosts"]["list"]>>[number];
 
 function hostRecord(id: string, name: string, status: HostRecord["status"] = "connected"): HostRecord {
-  return {
+  return makeHostResponse({
     id,
     name,
-    type: "persistent",
     status,
-    maxPermissionMode: "full",
     lastSeenAt: Date.now(),
-    lastRejectedProtocolVersion: null,
-    createdAt: 1,
-    updatedAt: 1,
-  };
+  });
 }
 
 function capacity(usagePercent: number) {

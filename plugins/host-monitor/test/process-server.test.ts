@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
+import { createFakePluginHost, makeHostResponse } from "@get-bb/plugin-sdk/testing";
 import {
   executeTerminationResultSchema,
   preparedTerminationSchema,
   processListResultSchema,
+  readOnlyProcessListResultSchema,
   type ProcessRow,
 } from "../contract.ts";
 import plugin, {
@@ -20,17 +21,12 @@ type HostRecord = Awaited<
 function hostRecord(
   status: HostRecord["status"] = "connected",
 ): HostRecord {
-  return {
+  return makeHostResponse({
     id: "host-alpha",
     name: "Alpha",
-    type: "persistent",
     status,
-    maxPermissionMode: "full",
     lastSeenAt: Date.now(),
-    lastRejectedProtocolVersion: null,
-    createdAt: 1,
-    updatedAt: 1,
-  };
+  });
 }
 
 const identity = "i".repeat(43);
@@ -116,6 +112,48 @@ test("listProcesses routes only to the explicit enrolled connected host", async 
         input: { sortBy: "cpu", limit: 25 },
       },
     ],
+  );
+});
+
+test("listProcessesReadOnly uses its separate host method and returns no control fields", async (t) => {
+  const fake = createFakePluginHost({
+    pluginId: "host-monitor",
+    sdk: { hosts: { list: async () => [hostRecord()] } },
+    experimental_callHostRpc: ({ method }) => {
+      assert.equal(method, "listProcessesReadOnly");
+      return {
+        sampledAtMs: 2_000,
+        platform: "win32" as const,
+        totalCount: 2,
+        truncated: true,
+        processes: [{ pid: 42, name: "worker", cpuPercent: 35, rssBytes: 64 * 1024 ** 2 }],
+      };
+    },
+  });
+  t.after(() => fake.harness.lifecycle.dispose());
+  await plugin(fake.bb);
+
+  const result = readOnlyProcessListResultSchema.parse(
+    await fake.harness.behavior.callRpc("listProcessesReadOnly", {
+      hostId: "host-alpha",
+      sortBy: "memory",
+      limit: 1,
+    }),
+  );
+  assert.equal(result.outcome, "ok");
+  if (result.outcome !== "ok") return;
+  assert.deepEqual(Object.keys(result.processes[0] ?? {}).sort(), [
+    "cpuPercent",
+    "name",
+    "pid",
+    "rssBytes",
+  ]);
+  assert.deepEqual(
+    fake.harness.inspection.experimental_hostRpcCalls.map((call) => ({
+      method: call.method,
+      input: call.input,
+    })),
+    [{ method: "listProcessesReadOnly", input: { sortBy: "memory", limit: 1 } }],
   );
 });
 

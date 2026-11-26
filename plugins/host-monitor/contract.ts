@@ -108,6 +108,15 @@ export type ProcessOwnerCategory = z.infer<typeof processOwnerCategorySchema>;
 export type ProcessBlockedReason = z.infer<typeof processBlockedReasonSchema>;
 export type ProcessRow = z.infer<typeof processRowSchema>;
 
+export const readOnlyProcessRowSchema = z.object({
+  pid: z.number().int().nonnegative(),
+  name: z.string().min(1).max(120),
+  cpuPercent: percent,
+  rssBytes: bytes,
+}).strict();
+
+export type ReadOnlyProcessRow = z.infer<typeof readOnlyProcessRowSchema>;
+
 const processPlatformSchema = z.enum(["linux", "darwin", "win32"]);
 const hostProcessListSchema = z.object({
   sampledAtMs: timestamp,
@@ -116,6 +125,21 @@ const hostProcessListSchema = z.object({
   totalCount: z.number().int().nonnegative(),
   truncated: z.boolean(),
   processes: z.array(processRowSchema).max(200),
+}).strict().superRefine((result, context) => {
+  if (result.totalCount < result.processes.length) {
+    context.addIssue({ code: "custom", message: "The process total cannot be smaller than the returned page." });
+  }
+  if (result.truncated !== (result.totalCount > result.processes.length)) {
+    context.addIssue({ code: "custom", message: "The process truncated flag must match the returned page." });
+  }
+});
+
+const hostReadOnlyProcessListSchema = z.object({
+  sampledAtMs: timestamp,
+  platform: processPlatformSchema,
+  totalCount: z.number().int().nonnegative(),
+  truncated: z.boolean(),
+  processes: z.array(readOnlyProcessRowSchema).max(200),
 }).strict().superRefine((result, context) => {
   if (result.totalCount < result.processes.length) {
     context.addIssue({ code: "custom", message: "The process total cannot be smaller than the returned page." });
@@ -169,6 +193,10 @@ export const hostContract = defineRpcContract({
   listProcesses: {
     input: z.object({ sortBy: processSortBySchema, limit: z.number().int().min(1).max(200) }).strict(),
     output: hostProcessListSchema,
+  },
+  listProcessesReadOnly: {
+    input: z.object({ sortBy: processSortBySchema, limit: z.number().int().min(1).max(200) }).strict(),
+    output: hostReadOnlyProcessListSchema,
   },
   inspectProcessTermination: {
     input: z.object({
@@ -288,6 +316,21 @@ export const processListResultSchema = z.union([
   }).strict(),
 ]);
 
+export const readOnlyProcessListResultSchema = z.union([
+  z.object({
+    outcome: z.literal("ok"),
+    host: processListHostSchema,
+    sampledAtMs: timestamp,
+    totalCount: z.number().int().nonnegative(),
+    truncated: z.boolean(),
+    processes: z.array(readOnlyProcessRowSchema).max(200),
+  }).strict(),
+  z.object({
+    outcome: z.enum(["not-found", "offline", "unavailable", "unsupported"]),
+    message: z.string().min(1).max(240),
+  }).strict(),
+]);
+
 const preparedTerminationHostSchema = z.object({
   id: z.string().min(1).max(256),
   name: z.string().min(1),
@@ -330,6 +373,7 @@ export const executeTerminationResultSchema = z.union([
 ]);
 
 export type ProcessListResult = z.infer<typeof processListResultSchema>;
+export type ReadOnlyProcessListResult = z.infer<typeof readOnlyProcessListResultSchema>;
 export type PreparedTermination = z.infer<typeof preparedTerminationSchema>;
 export type ExecuteTerminationResult = z.infer<typeof executeTerminationResultSchema>;
 
@@ -364,6 +408,13 @@ export const rpcContract = defineRpcContract({
       limit: z.number().int().min(1).max(200),
     }).strict(),
     output: processListResultSchema,
+  },
+  listProcessesReadOnly: {
+    input: dashboardHostInputSchema.extend({
+      sortBy: processSortBySchema,
+      limit: z.number().int().min(1).max(200),
+    }).strict(),
+    output: readOnlyProcessListResultSchema,
   },
   prepareProcessTermination: {
     input: dashboardHostInputSchema.extend({

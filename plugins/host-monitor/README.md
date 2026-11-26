@@ -108,6 +108,16 @@ processes are protected. Available actions are serialized per host and use an
 expiring, single-use server confirmation before the worker rechecks identity
 and sends a fixed graceful or force termination operation.
 
+### Read-only process RPC
+
+The server RPC `listProcessesReadOnly` accepts
+`{ hostId, sortBy: "cpu" | "memory" | "name", limit: 1..200 }`. A successful
+result has `outcome: "ok"`; every process row contains only `pid`, `name`,
+`cpuPercent`, and `rssBytes`. Windows uses two bounded CIM samples and the
+dedicated script contains no owner lookup. Rows are sorted before `limit` is
+applied. The existing `listProcesses` RPC remains the Host Monitor UI path and
+continues to collect owner and lifetime evidence for process-control safety.
+
 ## Install
 
 ### BB Community marketplace
@@ -123,6 +133,18 @@ bb plugin install git:https://github.com/MateoCerquetella/bb-plugins.git@^0.1.0 
   --subdirectory plugins/host-monitor \
   --tag-prefix host-monitor/
 ```
+
+### This fork at an exact revision
+
+```sh
+bb plugin install git:https://github.com/kuntashov/bb-host-monitor.git@<commit> \
+  --subdirectory plugins/host-monitor
+```
+
+BB performs the production dependency install and rebuild automatically for a
+Git source. The GitHub Actions artifact also contains `manifest.json`, all
+three prebuilt bundles under `dist/`, and an npm package tarball with the
+source needed for a standalone rebuild.
 
 ## Development
 
