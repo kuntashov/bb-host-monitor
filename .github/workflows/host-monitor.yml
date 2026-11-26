@@ -55,7 +55,7 @@ jobs:
             for (const bundle of ["server", "app", "host"]) {
               const meta = JSON.parse(readFileSync(`dist/${bundle}.meta.json`, "utf8"));
               if (meta.pluginId !== "host-monitor") throw new Error(`${bundle}: wrong plugin id`);
-              if (meta.pluginVersion !== "0.1.6-readonly.1") throw new Error(`${bundle}: wrong plugin version`);
+              if (meta.pluginVersion !== "0.1.6-readonly.2") throw new Error(`${bundle}: wrong plugin version`);
               if (meta.builtWith?.bbVersion !== "0.48.1") throw new Error(`${bundle}: wrong BB version`);
               if (meta.builtWith?.pluginSdkVersion !== "0.6.104") throw new Error(`${bundle}: wrong SDK version`);
             }

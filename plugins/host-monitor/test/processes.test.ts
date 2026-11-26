@@ -187,6 +187,12 @@ test("Windows collection proves ownership without requiring elevated Get-Process
 });
 
 test("Windows read-only collection has no owner lookup and uses the same bounded command twice", () => {
+  assert.ok(
+    WINDOWS_READ_ONLY_PROCESS_SCRIPT.trimStart().startsWith(
+      "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
+    ),
+    "Windows process JSON must be emitted as UTF-8",
+  );
   assert.match(WINDOWS_READ_ONLY_PROCESS_SCRIPT, /Get-CimInstance Win32_Process/u);
   assert.match(WINDOWS_READ_ONLY_PROCESS_SCRIPT, /Select-Object -First 4096/u);
   assert.doesNotMatch(WINDOWS_READ_ONLY_PROCESS_SCRIPT, /GetOwner|OwnerSid|currentSid|WindowsIdentity/iu);
@@ -195,11 +201,11 @@ test("Windows read-only collection has no owner lookup and uses the same bounded
   assert.deepEqual(invocation.args.slice(-2), ["-Command", WINDOWS_READ_ONLY_PROCESS_SCRIPT]);
 
   const before = parseWindowsReadOnlyProcessList(JSON.stringify({ processes: [
-    { pid: 10, name: "slow.exe", startedAtMs: 1_000, cpuTotalMs: 100, rssBytes: 900 },
+    { pid: 10, name: "Яндекс Музыка.exe", startedAtMs: 1_000, cpuTotalMs: 100, rssBytes: 900 },
     { pid: 20, name: "busy.exe", startedAtMs: 2_000, cpuTotalMs: 200, rssBytes: 100 },
   ] }));
   const after = parseWindowsReadOnlyProcessList(JSON.stringify({ processes: [
-    { pid: 10, name: "slow.exe", startedAtMs: 1_000, cpuTotalMs: 110, rssBytes: 900 },
+    { pid: 10, name: "Яндекс Музыка.exe", startedAtMs: 1_000, cpuTotalMs: 110, rssBytes: 900 },
     { pid: 20, name: "busy.exe", startedAtMs: 2_000, cpuTotalMs: 240, rssBytes: 100 },
   ] }));
   const rows = readOnlyRowsFromWindowsSamples({ before, after, elapsedMs: 100, logicalCores: 2 });
@@ -213,7 +219,7 @@ test("Windows read-only collection has no owner lookup and uses the same bounded
   assert.deepEqual(pageReadOnlyProcessRows(rows, "memory", 1), {
     totalCount: 2,
     truncated: true,
-    processes: [{ pid: 10, name: "slow.exe", cpuPercent: 5, rssBytes: 900 }],
+    processes: [{ pid: 10, name: "Яндекс Музыка.exe", cpuPercent: 5, rssBytes: 900 }],
   });
   assert.deepEqual(Object.keys(rows[0] ?? {}).sort(), ["cpuPercent", "name", "pid", "rssBytes"]);
 });

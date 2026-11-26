@@ -627,6 +627,7 @@ $items = @($boundedProcesses | ForEach-Object {
 `;
 
 export const WINDOWS_READ_ONLY_PROCESS_SCRIPT = String.raw`
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $ErrorActionPreference = 'SilentlyContinue'
 $boundedProcesses = @(Get-CimInstance Win32_Process | Select-Object -First ${MAX_PROCESS_COUNT})
 $items = @($boundedProcesses | ForEach-Object {
