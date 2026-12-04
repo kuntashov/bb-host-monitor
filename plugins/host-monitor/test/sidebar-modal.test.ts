@@ -26,16 +26,17 @@ test("projects a bounded safe fleet for the mini modal", () => {
   }));
   const fleet = parseMiniModalFleet({ ok: true, result: { connected: 137, total: 138, thresholds: { cpu: 80, ram: 85 }, machines } });
   assert.equal(fleet?.machines.length, MINI_MODAL_MACHINE_LIMIT);
-  assert.deepEqual(fleet?.thresholds, { cpu: 80, ram: 85 });
+  assert.deepEqual(fleet?.thresholds, { cpu: 80, ram: 85, disk: DEFAULT_MINI_MODAL_THRESHOLD });
   assert.deepEqual(fleet?.machines[0], { id: "host-0", name: "Alpha", state: "fresh", cpuPercent: 25, ramPercent: 50, diskPercent: 75 });
   assert.deepEqual(fleet?.machines[2], { id: "host-2", name: "Host 2", state: "offline", cpuPercent: null, ramPercent: null, diskPercent: null });
 });
 
 test("parses safe CPU/RAM guides and exposes accessible passive states", () => {
   const fallback = parseMiniModalFleet({ ok: true, result: { thresholds: { cpu: 101, ram: "85" }, machines: [] } });
-  assert.deepEqual(fallback?.thresholds, { cpu: DEFAULT_MINI_MODAL_THRESHOLD, ram: DEFAULT_MINI_MODAL_THRESHOLD });
-  assert.deepEqual(miniMetricPresentation("CPU", 80, 80, true), { guide: "over", accessibleLabel: "CPU 80.0%, above 80% guide" });
-  assert.deepEqual(miniMetricPresentation("RAM", 79.9, 80, true), { guide: "normal", accessibleLabel: "RAM 79.9%, below 80% guide" });
+  assert.deepEqual(fallback?.thresholds, { cpu: DEFAULT_MINI_MODAL_THRESHOLD, ram: DEFAULT_MINI_MODAL_THRESHOLD, disk: DEFAULT_MINI_MODAL_THRESHOLD });
+  assert.deepEqual(miniMetricPresentation("CPU", 80, 80, true), { guide: "critical", accessibleLabel: "CPU 80.0%, critical at 80% threshold" });
+  assert.deepEqual(miniMetricPresentation("RAM", 70, 80, true), { guide: "attention", accessibleLabel: "RAM 70.0%, approaching 80% threshold" });
+  assert.deepEqual(miniMetricPresentation("RAM", 63.9, 80, true), { guide: "normal", accessibleLabel: "RAM 63.9%, normal below 64% attention level" });
   assert.deepEqual(miniMetricPresentation("CPU", 95, 80, false), { guide: "neutral", accessibleLabel: "CPU 95.0%" });
   assert.deepEqual(miniMetricPresentation("RAM", null, 80, true), { guide: "unavailable", accessibleLabel: "RAM unavailable" });
 });
@@ -50,12 +51,30 @@ test("rejects malformed envelopes and drops malformed rows", () => {
 });
 
 test("anchors above the footer trigger and clamps narrow viewports", () => {
-  assert.deepEqual(miniModalPosition({ left: 20, top: 740 }, { width: 1200, height: 800 }), { left: 20, bottom: 68 });
-  assert.deepEqual(miniModalPosition({ left: 380, top: 740 }, { width: 390, height: 800 }), { left: 22, bottom: 68 });
+  assert.deepEqual(miniModalPosition({ left: 20, top: 740, bottom: 768 }, { width: 1200, height: 800 }, 532), { left: 20, top: 200 });
+  assert.deepEqual(miniModalPosition({ left: 380, top: 740, bottom: 768 }, { width: 390, height: 800 }, 532), { left: 22, top: 200 });
   assert.equal(HOST_MONITOR_PAGE_PATH, "/plugins/host-monitor/host-monitor");
   assert.equal(HOST_MONITOR_NAV_ROW_SELECTOR, '[data-sidebar-navigation-item="host-monitor/host-monitor"]');
   assert.equal(NATIVE_OPEN_POLL_MS, 1_000);
   assert.equal(NATIVE_OPEN_HOST_KEY, "host-monitor:native-open-host");
+});
+
+test("keeps the modal inside the viewport with a top sidebar trigger and growing rows", () => {
+  const trigger = { left: 12, top: 240, bottom: 268 };
+  assert.deepEqual(miniModalPosition(trigger, { width: 1200, height: 993 }, 532), { left: 12, top: 276 });
+  assert.deepEqual(miniModalPosition(trigger, { width: 390, height: 600 }, 532), { left: 12, top: 60 });
+  assert.deepEqual(miniModalPosition(trigger, { width: 320, height: 400 }, 900), { left: 8, top: 8 });
+});
+
+test("uses refreshed disk thresholds and preserves stale and unavailable states", () => {
+  for (const threshold of [60, 80]) {
+    const fleet = parseMiniModalFleet({ ok: true, result: { thresholds: { disk: threshold }, machines: [] } });
+    assert.ok(fleet);
+    assert.equal(fleet?.thresholds.disk, threshold);
+    assert.equal(miniMetricPresentation("Disk", 70, fleet.thresholds.disk, true).guide, threshold === 60 ? "critical" : "attention");
+  }
+  assert.equal(miniMetricPresentation("Disk", 95, 80, false).guide, "neutral");
+  assert.equal(miniMetricPresentation("Disk", null, 80, true).guide, "unavailable");
 });
 
 test("owns a cleanup-safe DOM lifecycle without unsafe HTML or legacy features", async () => {
@@ -75,5 +94,5 @@ test("owns a cleanup-safe DOM lifecycle without unsafe HTML or legacy features",
   assert.match(source, /button\.click\(\)/u);
   assert.match(source, /textContent/u);
   assert.doesNotMatch(source, /guide\.textContent|term\.append\(" ", guide\)/u);
-  assert.doesNotMatch(source, /location\.assign|location\.replace|innerHTML|insertAdjacentHTML|localStorage|primaryIpAddress|process|terminate|Notification|toast|floating/iu);
+  assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML|localStorage|primaryIpAddress|process|terminate|Notification|toast|floating/iu);
 });

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 5,
-  "revision": 3,
+  "revision": 4,
   "activeFeature": "host-monitor-bb-051-release",
   "request": "Prepare Host Monitor for the approved BB 0.51.0 release from installed revision 25c5f74, carrying upstream host-monitor/v0.1.7 improvements while preserving read-only RPC for Fleet Dashboard. Use GitHub Actions for builds and tests. Create a draft release with checksum, no deployment, no merge.",
   "profile": "complex",
   "workflow": "complex",
   "mode": "normal",
-  "phase": "plan",
+  "phase": "implement",
   "status": "waiting",
   "repairAttempts": 0,
-  "message": "Accepted scoped source port and GitHub Actions verification.",
+  "message": "Implementation steps and affected process, modal and registration tests are mapped to acceptance criteria.",
   "implementationActor": null,
   "workStartedAt": null,
   "specDigest": "sha256:0f34f2582fa457e8b2699b6a4ac1166ed70668d54d64356d11c11bfed70206e0",
@@ -37,7 +37,7 @@
       "published": "published has not been proven by a durable receipt."
     }
   },
-  "updatedAt": "2026-12-04T21:30:53.922Z",
+  "updatedAt": "2026-12-04T21:32:44.108Z",
   "capabilityBase": {
     "schemaVersion": 1,
     "id": "host-monitor-bb-051-release-0b0bac0e7158",
