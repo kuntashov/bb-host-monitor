@@ -26,3 +26,9 @@ Status: Proposed
 ### Verification
 
 <!-- Checks that will prove the decision was implemented correctly. -->
+
+## Release baseline and testing
+
+- The comparison of refs found the deployed branch hundreds of unrelated commits behind the fork's main. Use a scoped source restore and a three-way merge of the host plugin subtree, with the branch based on main.
+- Keep process RPC unchanged for Fleet Dashboard. The upstream 0.1.7 diff covers threshold colors and refresh cadence, not process telemetry.
+- Use GitHub Actions for builds and tests. The requested boundary is a draft artifact with no installation or deployment.
