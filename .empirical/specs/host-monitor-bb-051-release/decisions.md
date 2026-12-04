@@ -1,34 +1,25 @@
-# Decisions: Host Monitor Bb 051 Release
+# Decisions
 
-Record concise, externally reviewable evidence and choices here. Do not store
-private chain-of-thought, prompts, credentials, secrets, or scratchpad text.
+## D-001: Port only Host Monitor onto the release branch
 
-## D-001: Select the implementation approach
-
-Status: Proposed
+Status: Accepted
 
 ### Evidence
 
-<!-- Repository facts, user constraints, or measured behavior. -->
+The deployed 25c5f74 provides Fleet Dashboard's process RPC and UTF-8 PowerShell output. Upstream b4f9ded adds threshold colors and configurable refresh. The deployed branch is 320 commits behind the fork's main.
 
 ### Options
 
-<!-- Two or more viable approaches. -->
+Merge the complete upstream branch, or apply the upstream delta only to the installed Host Monitor source.
 
 ### Chosen approach
 
-<!-- Change Status to Accepted and state the chosen approach. -->
+Restore the deployed subtree on a release branch based on the fork main and apply the scoped upstream delta. Use GitHub Actions to typecheck, test and build the plugin with SDK 0.6.216.
 
 ### Trade-offs and risks
 
-<!-- Costs, limitations, failure modes, and mitigations. -->
+A scoped port keeps unrelated plugins out of the release, at the cost of resolving overlaps in server registration. Process telemetry remains read-only. The build workflow and draft release will not deploy the plugin to any live BB instance.
 
 ### Verification
 
-<!-- Checks that will prove the decision was implemented correctly. -->
-
-## Release baseline and testing
-
-- The comparison of refs found the deployed branch hundreds of unrelated commits behind the fork's main. Use a scoped source restore and a three-way merge of the host plugin subtree, with the branch based on main.
-- Keep process RPC unchanged for Fleet Dashboard. The upstream 0.1.7 diff covers threshold colors and refresh cadence, not process telemetry.
-- Use GitHub Actions for builds and tests. The requested boundary is a draft artifact with no installation or deployment.
+Run the existing process and modal tests, assert all three bundle SDK markers, and check the package and SHA-256 from the successful run.
