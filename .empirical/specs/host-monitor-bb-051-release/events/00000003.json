@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "sequence": 3,
+  "previousDigest": "sha256:90a6218a03e260c6821574fdce6b137fe48f3868ab81ba37f43ab2387ae1409d",
+  "actor": "agent",
+  "type": "transition",
+  "summary": "Accepted scoped source port and GitHub Actions verification.",
+  "createdAt": "2026-12-04T21:30:53.922Z",
+  "stateBeforeDigest": "sha256:1cdcb93c7d67a3fe9d4bf88cc514a129f0334f2dd4ffbfe16e14ae75a93adcf3",
+  "stateAfterDigest": "sha256:86aac1904a5fd97421d82212e47041b51e9766e711f82f455cb0909fbb98b245",
+  "state": {
+    "schemaVersion": 5,
+    "revision": 3,
+    "activeFeature": "host-monitor-bb-051-release",
+    "request": "Prepare Host Monitor for the approved BB 0.51.0 release from installed revision 25c5f74, carrying upstream host-monitor/v0.1.7 improvements while preserving read-only RPC for Fleet Dashboard. Use GitHub Actions for builds and tests. Create a draft release with checksum, no deployment, no merge.",
+    "profile": "complex",
+    "workflow": "complex",
+    "mode": "normal",
+    "phase": "plan",
+    "status": "waiting",
+    "repairAttempts": 0,
+    "message": "Accepted scoped source port and GitHub Actions verification.",
+    "implementationActor": null,
+    "workStartedAt": null,
+    "specDigest": "sha256:0f34f2582fa457e8b2699b6a4ac1166ed70668d54d64356d11c11bfed70206e0",
+    "approvedSpecRevision": 2,
+    "capabilityArchiveRequired": true,
+    "capabilityDeltaDigest": "sha256:3f870c55aa7628b7bb4dfd0374751e04ce59889fc20a1f9df55627d024514148",
+    "impactDigest": "sha256:359a4202e89fa6f291379224890b140ebfe242d9ef28a441b7c20552e66af829",
+    "capabilityClaimId": "host-monitor-bb-051-release-0b0bac0e7158",
+    "authorizationDigest": null,
+    "evidence": [],
+    "evidenceReceiptIds": [],
+    "legacyEvidenceCount": 0,
+    "completion": {
+      "implemented": false,
+      "verified": false,
+      "integrated": false,
+      "delivered": false,
+      "published": false,
+      "highest": "none",
+      "reasons": {
+        "implemented": "implemented has not been proven by a durable receipt.",
+        "verified": "verified has not been proven by a durable receipt.",
+        "integrated": "integrated has not been proven by a durable receipt.",
+        "delivered": "delivered has not been proven by a durable receipt.",
+        "published": "published has not been proven by a durable receipt."
+      }
+    },
+    "updatedAt": "2026-12-04T21:30:53.922Z",
+    "capabilityBase": {
+      "schemaVersion": 1,
+      "id": "host-monitor-bb-051-release-0b0bac0e7158",
+      "repositoryId": "sha256:703b13956fbeb2dfe9d4cf7c34077de56a5c348c0f42f9ceef5c1cac794fbf42",
+      "feature": "host-monitor-bb-051-release",
+      "worktree": "/home/infostart/bb-051-release-prep/bb-host-monitor",
+      "worktreeId": "sha256:fdbad3f9ade8774900d052ea8706a3c41bec754a05428af8364eff608c4cdd61",
+      "baseCommit": "ee88afe1c66dba5c571ef48ea80ec91d0eadeed5",
+      "baseTree": "03db4e15b90ad1397f977253b70c8e09a30428cd",
+      "bases": {
+        "host-monitor": {
+          "capability": "host-monitor",
+          "digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "requirements": {
+            "monitor a connected host in bb 0.51.0": null
+          }
+        }
+      },
+      "capabilities": [
+        "host-monitor"
+      ],
+      "status": "active",
+      "integrationReceiptDigest": null,
+      "createdAt": "2026-12-04T21:29:34.316Z",
+      "heartbeatAt": "2026-12-04T21:29:34.316Z",
+      "digest": "sha256:78f865ac6672b46451487ef64bea7789d651711766af18f5e268bfe108a1cc33"
+    },
+    "reviewFirst": true
+  },
+  "digest": "sha256:822883a21014c7258a0e5bd6f3d89f3f8bcc39ac32a557130c23bb63a6c638e4"
+}
