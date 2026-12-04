@@ -26,8 +26,8 @@
   ],
   "type": "module",
   "engines": {
-    "bb": ">=0.48.1",
-    "bbPluginSdk": ">=0.6.104 <0.7.0"
+    "bb": ">=0.51.0",
+    "bbPluginSdk": ">=0.6.216 <0.7"
   },
   "bb": {
     "name": "Host Monitor",
@@ -75,7 +75,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@get-bb/plugin-sdk": "0.6.104",
+    "@get-bb/plugin-sdk": "0.6.216",
     "@pierre/diffs": "^1.2.9",
     "@radix-ui/react-alert-dialog": "^1.1.19",
     "@radix-ui/react-context-menu": "^2.3.3",
