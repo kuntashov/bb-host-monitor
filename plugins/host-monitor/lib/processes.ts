@@ -12,6 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type {
   ProcessBlockedReason,
   ProcessOwnerCategory,
+  ReadOnlyProcessRow,
   ProcessRow,
   ProcessSortBy,
   ProcessTerminationMode,
@@ -625,6 +626,93 @@ $items = @($boundedProcesses | ForEach-Object {
 [PSCustomObject]@{ elevated = [bool]$elevated; processes = $items } | ConvertTo-Json -Compress -Depth 4
 `;
 
+export const WINDOWS_READ_ONLY_PROCESS_SCRIPT = String.raw`
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$ErrorActionPreference = 'SilentlyContinue'
+$boundedProcesses = @(Get-CimInstance Win32_Process | Select-Object -First ${MAX_PROCESS_COUNT})
+$items = @($boundedProcesses | ForEach-Object {
+  $cimProcess = $_
+  $startedAtMs = $null
+  $cpuTotalMs = 0
+  $rssBytes = 0
+  try { $startedAtMs = [long]([DateTimeOffset]$cimProcess.CreationDate).ToUnixTimeMilliseconds() } catch {}
+  try { $cpuTotalMs = ([double]$cimProcess.UserModeTime + [double]$cimProcess.KernelModeTime) / 10000 } catch {}
+  try { $rssBytes = [long]$cimProcess.WorkingSetSize } catch {}
+  [PSCustomObject]@{
+    pid = [int]$cimProcess.ProcessId
+    name = [string]$cimProcess.Name
+    startedAtMs = $startedAtMs
+    cpuTotalMs = $cpuTotalMs
+    rssBytes = $rssBytes
+  }
+})
+[PSCustomObject]@{ processes = $items } | ConvertTo-Json -Compress -Depth 3
+`;
+
+type WindowsReadOnlyProcessSample = {
+  pid: number;
+  name: string;
+  startedAtMs: number | null;
+  cpuTotalMs: number;
+  rssBytes: number;
+};
+
+export function parseWindowsReadOnlyProcessList(
+  text: string,
+): WindowsReadOnlyProcessSample[] {
+  let value: unknown;
+  try {
+    value = JSON.parse(text.replace(/^\uFEFF/u, "").trim()) as unknown;
+  } catch {
+    throw new Error("Windows read-only process data is not valid JSON.");
+  }
+  const processes: WindowsReadOnlyProcessSample[] = [];
+  for (const raw of windowsRows(value).slice(0, MAX_PROCESS_COUNT)) {
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const row = raw as Record<string, unknown>;
+    const pid = parseNonnegativeNumber(row.pid);
+    const cpuTotalMs = parseNonnegativeNumber(row.cpuTotalMs);
+    const rssBytes = parseNonnegativeNumber(row.rssBytes);
+    const startedAtMs = row.startedAtMs === null
+      ? null
+      : parseNonnegativeNumber(row.startedAtMs);
+    if (
+      pid === null ||
+      cpuTotalMs === null ||
+      rssBytes === null ||
+      (startedAtMs === null && row.startedAtMs !== null)
+    ) {
+      continue;
+    }
+    processes.push({
+      pid: safeInteger(pid),
+      name: sanitizeProcessName(row.name, safeInteger(pid)),
+      startedAtMs: startedAtMs === null ? null : safeInteger(startedAtMs),
+      cpuTotalMs,
+      rssBytes: safeInteger(rssBytes),
+    });
+  }
+  return processes;
+}
+
+export function windowsReadOnlyProcessInvocation(): {
+  file: string;
+  args: readonly string[];
+  timeoutMs: number;
+} {
+  return {
+    file: WINDOWS_POWERSHELL_PATH,
+    args: [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      WINDOWS_READ_ONLY_PROCESS_SCRIPT,
+    ],
+    timeoutMs: COMMAND_TIMEOUT_MS,
+  };
+}
+
 export function windowsProcessInvocation(includeOwnerProof: boolean): {
   file: string;
   args: readonly string[];
@@ -958,6 +1046,97 @@ function sortProcessRows(
   });
 }
 
+export function sortReadOnlyProcessRows(
+  processes: readonly ReadOnlyProcessRow[],
+  sortBy: ProcessSortBy,
+): ReadOnlyProcessRow[] {
+  return [...processes].sort((left, right) => {
+    if (sortBy === "name") {
+      const byName = left.name.localeCompare(right.name, undefined, {
+        sensitivity: "base",
+      });
+      return byName !== 0 ? byName : left.pid - right.pid;
+    }
+    const byMetric = sortBy === "cpu"
+      ? right.cpuPercent - left.cpuPercent
+      : right.rssBytes - left.rssBytes;
+    return byMetric !== 0 ? byMetric : left.pid - right.pid;
+  });
+}
+
+export function pageReadOnlyProcessRows(
+  rows: readonly ReadOnlyProcessRow[],
+  sortBy: ProcessSortBy,
+  limit: number,
+): { totalCount: number; truncated: boolean; processes: ReadOnlyProcessRow[] } {
+  const sorted = sortReadOnlyProcessRows(rows, sortBy);
+  const processes = sorted.slice(0, limit);
+  return {
+    totalCount: sorted.length,
+    truncated: sorted.length > processes.length,
+    processes,
+  };
+}
+
+export function readOnlyRowsFromWindowsSamples({
+  before,
+  after,
+  elapsedMs,
+  logicalCores,
+}: {
+  before: readonly WindowsReadOnlyProcessSample[];
+  after: readonly WindowsReadOnlyProcessSample[];
+  elapsedMs: number;
+  logicalCores: number;
+}): ReadOnlyProcessRow[] {
+  const firstByPid = new Map(before.map((row) => [row.pid, row]));
+  const rows: ReadOnlyProcessRow[] = [];
+  for (const current of after) {
+    const first = firstByPid.get(current.pid);
+    if (
+      first === undefined ||
+      first.startedAtMs !== current.startedAtMs ||
+      current.cpuTotalMs < first.cpuTotalMs
+    ) {
+      continue;
+    }
+    rows.push({
+      pid: current.pid,
+      name: current.name,
+      cpuPercent: safePercent(
+        ((current.cpuTotalMs - first.cpuTotalMs) /
+          Math.max(1, elapsedMs) /
+          Math.max(1, logicalCores)) * 100,
+      ),
+      rssBytes: current.rssBytes,
+    });
+  }
+  return rows;
+}
+
+async function collectWindowsReadOnlyRows(
+  signal: AbortSignal,
+): Promise<ReadOnlyProcessRow[]> {
+  const invocation = windowsReadOnlyProcessInvocation();
+  const sample = async () => parseWindowsReadOnlyProcessList(await runFixedCommand(
+    invocation.file,
+    invocation.args,
+    signal,
+    { timeoutMs: invocation.timeoutMs },
+  ));
+  const before = await sample();
+  const started = performance.now();
+  await delay(CPU_SAMPLE_MS, undefined, { signal });
+  const after = await sample();
+  throwIfAborted(signal);
+  return readOnlyRowsFromWindowsSamples({
+    before,
+    after,
+    elapsedMs: performance.now() - started,
+    logicalCores: os.cpus().length,
+  });
+}
+
 export async function collectProcessList({
   sortBy,
   limit,
@@ -980,6 +1159,51 @@ export async function collectProcessList({
     totalCount: allRows.length,
     truncated: allRows.length > processes.length,
     processes,
+  };
+}
+
+export async function collectReadOnlyProcessList({
+  sortBy,
+  limit,
+  signal,
+}: {
+  sortBy: ProcessSortBy;
+  limit: number;
+  signal: AbortSignal;
+}): Promise<{
+  sampledAtMs: number;
+  platform: SupportedProcessPlatform;
+  totalCount: number;
+  truncated: boolean;
+  processes: ReadOnlyProcessRow[];
+}> {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+    throw new RangeError("Process list limit must be from 1 through 200.");
+  }
+  if (process.platform === "win32") {
+    const page = pageReadOnlyProcessRows(
+      await collectWindowsReadOnlyRows(signal),
+      sortBy,
+      limit,
+    );
+    return {
+      sampledAtMs: safeInteger(Date.now()),
+      platform: "win32",
+      ...page,
+    };
+  }
+  const result = await collectProcessList({ sortBy, limit, signal });
+  return {
+    sampledAtMs: result.sampledAtMs,
+    platform: result.platform,
+    totalCount: result.totalCount,
+    truncated: result.truncated,
+    processes: result.processes.map(({ pid, name, cpuPercent, rssBytes }) => ({
+      pid,
+      name,
+      cpuPercent,
+      rssBytes,
+    })),
   };
 }
 
