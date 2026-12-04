@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 5,
+  "revision": 1,
+  "activeFeature": "host-monitor-bb-051-release",
+  "request": "Prepare Host Monitor for the approved BB 0.51.0 release from installed revision 25c5f74, carrying upstream host-monitor/v0.1.7 improvements while preserving read-only RPC for Fleet Dashboard. Use GitHub Actions for builds and tests. Create a draft release with checksum, no deployment, no merge.",
+  "profile": "complex",
+  "workflow": "complex",
+  "mode": "normal",
+  "phase": "specify",
+  "status": "waiting",
+  "repairAttempts": 0,
+  "message": null,
+  "implementationActor": null,
+  "workStartedAt": null,
+  "specDigest": "sha256:922f4202d5a7de9f766d709ff7af668d4b8300051cc9153db688b6834240f65f",
+  "approvedSpecRevision": null,
+  "capabilityArchiveRequired": true,
+  "capabilityDeltaDigest": null,
+  "impactDigest": null,
+  "capabilityClaimId": null,
+  "authorizationDigest": null,
+  "evidence": [],
+  "evidenceReceiptIds": [],
+  "legacyEvidenceCount": 0,
+  "completion": {
+    "implemented": false,
+    "verified": false,
+    "integrated": false,
+    "delivered": false,
+    "published": false,
+    "highest": "none",
+    "reasons": {
+      "implemented": "implemented has not been proven by a durable receipt.",
+      "verified": "verified has not been proven by a durable receipt.",
+      "integrated": "integrated has not been proven by a durable receipt.",
+      "delivered": "delivered has not been proven by a durable receipt.",
+      "published": "published has not been proven by a durable receipt."
+    }
+  },
+  "updatedAt": "2026-12-04T21:25:21.617Z",
+  "reviewFirst": true
+}
