@@ -1,6 +1,10 @@
 # Host Monitor
 
-## MODIFIED Requirements
+## Purpose
+
+Host Monitor provides live host telemetry and read-only snapshots for Fleet Dashboard.
+
+## ADDED Requirements
 
 ### Requirement: Monitor a connected host in BB 0.51.0
 
