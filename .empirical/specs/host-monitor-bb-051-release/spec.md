@@ -15,3 +15,7 @@ The server and host bundles both depend on the target SDK and daemon protocol. C
 ## Acceptance and verification
 
 GitHub Actions runs the plugin's typecheck, current tests and app/server/host builds, and verifies SDK metadata and the packed artifact. A draft release holds the verified package and SHA-256 checksum. Live Windows and Linux integration remains an explicitly separate pre-deployment check. No deployment, service changes, provider updates, merge or publication to npm.
+
+- [ ] [AC-1] GitHub Actions typechecks, tests and builds Host Monitor app, server and host bundles with SDK 0.6.216.
+- [ ] [AC-2] The upstream modal classifies CPU, RAM and disk thresholds and permits a refresh interval without changing read-only process RPC.
+- [ ] [AC-3] The draft GitHub release has the package, checksums and source provenance, and no deployment occurs.
