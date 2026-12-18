@@ -10,6 +10,10 @@ import {
   selectThroughputInterfaceNames,
   type CpuInfoLike,
 } from "../lib/metrics.ts";
+import {
+  calculateNetworkThroughput,
+  parseWindowsNetworkCounters,
+} from "../lib/network-throughput.ts";
 
 function cpu(user: number, sys: number, idle: number): CpuInfoLike {
   return { model: "Fixture CPU", times: { user, nice: 0, sys, idle, irq: 0 } };
@@ -55,6 +59,19 @@ test("aggregates throughput only from useful non-loopback interfaces", () => {
     linkLocal: [{ address: "169.254.1.2", family: "IPv4", internal: false }],
   });
   assert.deepEqual([...selected], ["ethernet"]);
+});
+
+test("Windows counters exclude loopback and distinguish missing statistics from idle traffic", () => {
+  const rows = ["Сеть", "Loopback Interface", "internal"].map((id) => ({
+    id, receivedBytes: "0", sentBytes: "0",
+  }));
+  const sample = parseWindowsNetworkCounters(JSON.stringify(rows), new Set(["internal"]));
+  assert.deepEqual([...sample.keys()], ["сеть"]);
+  assert.equal(calculateNetworkThroughput(sample, sample, 1000).receiveBytesPerSecond, 0);
+  assert.throws(
+    () => calculateNetworkThroughput(sample, parseWindowsNetworkCounters(""), 1000),
+    /No eligible network interface counters/u,
+  );
 });
 
 test("calculates root filesystem capacity", () => {

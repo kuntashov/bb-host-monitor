@@ -24,9 +24,9 @@ const SYSTEM_COMMAND_TIMEOUT_MS = 1_500;
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 const WINDOWS_NETWORK_COUNTER_SCRIPT = [
   "$ErrorActionPreference = 'Stop';",
-  "@(Get-NetAdapter -IncludeHidden",
-  "| Where-Object { $_.InterfaceType -ne 24 }",
-  "| Get-NetAdapterStatistics",
+  "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false);",
+  "@(Get-NetAdapterStatistics",
+  "| Where-Object { $null -ne $_.ReceivedBytes -and $null -ne $_.SentBytes }",
   "| ForEach-Object { [PSCustomObject]@{",
   "id = [string]$_.Name;",
   "receivedBytes = [string]$_.ReceivedBytes;",
