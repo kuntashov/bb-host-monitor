@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 5,
+  "revision": 1,
+  "activeFeature": "host-monitor-windows-network",
+  "request": "Fix Windows network statistics collection in Host Monitor using Get-NetAdapterStatistics directly, preserving loopback exclusion and unavailable counters without fallback or timeout changes.",
+  "profile": "fast",
+  "workflow": "fast",
+  "mode": "normal",
+  "phase": "implement",
+  "status": "waiting",
+  "repairAttempts": 0,
+  "message": null,
+  "implementationActor": null,
+  "workStartedAt": null,
+  "specDigest": "sha256:97c07650ca078d9a5deb5485858c5960d87b0e0993c985a0ee18907214268562",
+  "approvedSpecRevision": 1,
+  "capabilityArchiveRequired": false,
+  "capabilityDeltaDigest": null,
+  "impactDigest": "sha256:23e6c187e406f8a06180aa4a9632f17e823eb465b02fda487339cedb3e5d1a80",
+  "capabilityClaimId": null,
+  "authorizationDigest": null,
+  "evidence": [],
+  "evidenceReceiptIds": [],
+  "legacyEvidenceCount": 0,
+  "completion": {
+    "implemented": false,
+    "verified": false,
+    "integrated": false,
+    "delivered": false,
+    "published": false,
+    "highest": "none",
+    "reasons": {
+      "implemented": "implemented has not been proven by a durable receipt.",
+      "verified": "verified has not been proven by a durable receipt.",
+      "integrated": "integrated has not been proven by a durable receipt.",
+      "delivered": "delivered has not been proven by a durable receipt.",
+      "published": "published has not been proven by a durable receipt."
+    }
+  },
+  "updatedAt": "2026-12-18T09:38:39.681Z"
+}

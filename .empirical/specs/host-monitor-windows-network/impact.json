@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "workflow": "fast",
+  "classification": "behavioral",
+  "request": "Fix Windows network statistics collection in Host Monitor using Get-NetAdapterStatistics directly, preserving loopback exclusion and unavailable counters without fallback or timeout changes.",
+  "capabilities": [],
+  "surfaces": [
+    "request-scoped-implementation"
+  ],
+  "canonical": false,
+  "verification": "skipped",
+  "digest": "sha256:23e6c187e406f8a06180aa4a9632f17e823eb465b02fda487339cedb3e5d1a80"
+}
