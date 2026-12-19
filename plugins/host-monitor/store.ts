@@ -5,6 +5,7 @@ import { defaultDashboardConfig, normalizeDashboardConfig } from "./dashboard-co
 
 export const MAX_RENDER_POINTS = 720;
 export const RETENTION_MS = 30 * 24 * 60 * 60_000;
+const PRUNE_INTERVAL_MS = 60 * 60_000;
 export const SAMPLE_INTERVAL_MS = 10_000;
 
 export const hostMonitorMigrations = [
@@ -62,6 +63,8 @@ export const hostMonitorMigrations = [
     config_json TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
+  `CREATE INDEX IF NOT EXISTS fleet_samples_collected_at ON fleet_samples(collected_at)`,
+  `DROP INDEX IF EXISTS fleet_samples_host_collected_at`,
 ];
 
 export function bucketSizeFor(rangeMs: number): number {
@@ -72,6 +75,7 @@ export function bucketSizeFor(rangeMs: number): number {
 }
 
 export class HostMonitorStore {
+  private nextPruneAt = 0;
   private readonly db: Database.Database;
 
   constructor(db: Database.Database) {
@@ -88,8 +92,10 @@ export class HostMonitorStore {
     )`).run(toHistoryPoint(hostId, snapshot, collectedAtMs));
   }
 
-  prune(before: number): void {
-    this.db.prepare("DELETE FROM fleet_samples WHERE collected_at < ?").run(before);
+  pruneIfDue(nowMs: number): void {
+    if (nowMs < this.nextPruneAt) return;
+    this.db.prepare("DELETE FROM fleet_samples WHERE collected_at < ?").run(nowMs - RETENTION_MS);
+    this.nextPruneAt = nowMs + PRUNE_INTERVAL_MS;
   }
 
   history(hostId: string, since: number, until: number): HistoryPoint[] {

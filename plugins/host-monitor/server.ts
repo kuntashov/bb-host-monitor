@@ -21,7 +21,6 @@ import {
 import {
   HostMonitorStore,
   hostMonitorMigrations,
-  RETENTION_MS,
   SAMPLE_INTERVAL_MS,
 } from "./store.ts";
 
@@ -284,7 +283,7 @@ export default async function hostMonitorPlugin(bb: BbPluginApi): Promise<void> 
       const samples = available.map((host) => sampleHost(host, signal));
       publish(available.map((host) => host.id));
       await Promise.all(samples);
-      store.prune(Date.now() - RETENTION_MS);
+      store.pruneIfDue(Date.now());
       publish(available.map((host) => host.id));
     })();
     fullRefreshInFlight = pending;

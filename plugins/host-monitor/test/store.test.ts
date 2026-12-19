@@ -100,3 +100,46 @@ test("history is isolated per host and never exceeds 720 relative buckets", () =
     db.close();
   }
 });
+
+test("retention upgrade preserves measurements and indexes both query patterns", () => {
+  const db = new Database(":memory:");
+  try {
+    const previous = hostMonitorMigrations.findIndex((sql) => sql.includes("CREATE TABLE IF NOT EXISTS host_dashboard_configs")) + 1;
+    assert.ok(previous > 0);
+    for (const migration of hostMonitorMigrations.slice(0, previous)) db.exec(migration);
+    const store = new HostMonitorStore(db);
+    store.insert("a", snapshot(100, 25), 100);
+    store.insert("b", snapshot(100, 50), 100);
+    for (const migration of hostMonitorMigrations.slice(previous)) db.exec(migration);
+    assert.equal(store.history("a", 0, 200)[0]?.cpuPercent, 25);
+    assert.equal(store.history("b", 0, 200)[0]?.cpuPercent, 50);
+    const details = (sql: string) => (db.prepare("EXPLAIN QUERY PLAN " + sql).all() as { detail: string }[]).map((r) => r.detail).join(" ");
+    assert.match(details("DELETE FROM fleet_samples WHERE collected_at < 10"), /SEARCH .*fleet_samples_collected_at/);
+    assert.match(details("SELECT * FROM fleet_samples WHERE host_id='a' AND collected_at >= 10"), /SEARCH .*sqlite_autoindex_fleet_samples/);
+  } finally {
+    db.close();
+  }
+});
+
+test("pruning keeps the cutoff, skips intervening samples and retries after failure", () => {
+  const db = new Database(":memory:");
+  try {
+    for (const migration of hostMonitorMigrations) db.exec(migration);
+    const store = new HostMonitorStore(db);
+    const hour = 3_600_000;
+    const now = 30 * 24 * hour + 100;
+    for (const t of [99, 100, 100 + hour]) store.insert("a", snapshot(t, 25), t);
+    const times = () => db.prepare("SELECT collected_at FROM fleet_samples ORDER BY collected_at").pluck().all();
+    store.pruneIfDue(now);
+    assert.deepEqual(times(), [100, 100 + hour]);
+    store.pruneIfDue(now + hour - 1);
+    assert.deepEqual(times(), [100, 100 + hour]);
+    db.pragma("query_only = ON");
+    assert.throws(() => store.pruneIfDue(now + hour), /readonly/);
+    db.pragma("query_only = OFF");
+    store.pruneIfDue(now + hour);
+    assert.deepEqual(times(), [100 + hour]);
+  } finally {
+    db.close();
+  }
+});
